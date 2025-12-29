@@ -13,10 +13,10 @@ type DB struct {
 }
 
 type DrawResult struct {
-	ID       int
-	Date     string
-	Result   string
-	Username string
+	ID       int    `json:"id"`
+	Date     string `json:"date"`
+	Result   string `json:"result"`
+	Username string `json:"username"`
 }
 
 // InitDB initializes the SQLite database and creates table if not exists

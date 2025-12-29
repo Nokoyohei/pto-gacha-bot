@@ -1,6 +1,7 @@
 package main
 
 import (
+	"embed"
 	"flag"
 	"fmt"
 	"os"
@@ -9,15 +10,44 @@ import (
 	"pandaTO-gacha-bot/internal/browser"
 	"pandaTO-gacha-bot/internal/config"
 	"pandaTO-gacha-bot/internal/db"
+	"pandaTO-gacha-bot/internal/server"
 )
+
+//go:embed web/dist/*
+var staticFiles embed.FS
 
 func main() {
 	// Command line flags
 	credentialsFile := flag.String("credentials", "credentials", "Path to credentials file")
 	dbFile := flag.String("db", "draw_results.db", "Path to SQLite database file")
 	headless := flag.Bool("headless", false, "Run browser in headless mode")
+	serverMode := flag.Bool("server", false, "Start web server to view results")
+	port := flag.Int("port", 8080, "Web server port")
 	flag.Parse()
 
+	// Initialize database
+	database, err := db.InitDB(*dbFile)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error initializing database: %v\n", err)
+		os.Exit(1)
+	}
+	defer database.Close()
+
+	// Server mode
+	if *serverMode {
+		srv, err := server.New(database, staticFiles)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Error creating server: %v\n", err)
+			os.Exit(1)
+		}
+		if err := srv.Start(*port); err != nil {
+			fmt.Fprintf(os.Stderr, "Server error: %v\n", err)
+			os.Exit(1)
+		}
+		return
+	}
+
+	// Gacha bot mode
 	fmt.Println("=== PandaTO Gacha Bot ===")
 	fmt.Printf("Date: %s\n\n", time.Now().Format("2006-01-02 15:04:05"))
 
@@ -30,14 +60,6 @@ func main() {
 	}
 	fmt.Printf("Found %d account(s)\n\n", len(credentials))
 
-	// Initialize database
-	fmt.Println("Initializing database...")
-	database, err := db.InitDB(*dbFile)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error initializing database: %v\n", err)
-		os.Exit(1)
-	}
-	defer database.Close()
 	fmt.Println("Database ready")
 
 	// Process each account
